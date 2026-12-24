@@ -1,0 +1,58 @@
+﻿<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#f5f3ff"><meta name="description" content="Age-based math adventures, 200 stages per age, and practice challenges.">
+<title>Little Number Explorers</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%8C%9F%3C/text%3E%3C/svg%3E">
+<link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%8C%9F%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+<script type="module" src="js/app.js"></script>
+</head>
+<body>
+<div class="app">
+<header class="topbar">
+  <a class="brand" href="./" aria-label="Little Number Explorers home"><span class="brand-mark"><span>1</span><span>2</span><span>3</span></span><span class="brand-name">Little Number<span>Explorers</span></span></a>
+  <div class="top-actions"><button id="changeAge" class="age-pill" hidden aria-label="Back to home page, change age" title="Back to home page"><span aria-hidden="true">🏠</span><span id="ageCurrent">Age</span><span aria-hidden="true">⌄</span></button><div class="star-wallet" aria-label="Total stars"><span>⭐</span><strong id="starTotal">0</strong><small>Stars</small></div><button id="sound" class="icon-btn" aria-label="Turn sound off" title="Sound">🔊</button><button id="parents" class="icon-btn parent-btn" aria-label="Grown-up settings" title="Grown-up settings">⚙️</button></div>
+</header>
+<section id="ageSetup" class="age-setup" aria-label="Choose learning age">
+  <div class="age-banner"><div class="age-bubble" aria-hidden="true">🦊<span>✦</span><i>123</i></div><div><h1>Let's find your<br>math adventure!</h1><p>Pick your age to play at the right level.</p></div><div class="age-banner-decoration" aria-hidden="true">★</div></div>
+  <div class="age-picker"><div class="age-header"><div><h2>How old are you?</h2><p>Every age has its own 200 stages.</p></div><button id="cancelAge" class="secondary" hidden>Cancel</button></div>
+  <div id="ageGrid" class="age-grid"></div>
+  <div id="ageSummary" class="age-summary"><span class="age-summary-icon">🌱</span><div><strong>Choose your age</strong><p>We will show you the games for your level.</p></div></div>
+  <label class="name-field">Child's name <span>(needed to start)</span><input id="childName" maxlength="20" autocomplete="off" placeholder="Type the child's name"></label><button id="startAge" class="primary start-age" disabled>🗺️ Start adventure</button><button id="startExam" class="primary start-age" disabled style="background:linear-gradient(160deg,#ff9f5c,#e07524);border-color:#c15f17;box-shadow:0 4px 0 #a44e12">📝 Take the exam</button></div>
+</section>
+<div class="layout" id="gameLayout" hidden>
+<aside class="sidebar" id="mapPanel">
+  <div class="map-title"><div class="map-icon">🗺️</div><div><h2>Adventure map</h2><p><span id="mapDone">0</span> of 200 stages complete</p></div><button class="close-map" id="closeMap" aria-label="Close map">✕</button></div>
+  <div class="overall-progress" role="progressbar" aria-label="Stages complete" aria-valuemin="0" aria-valuemax="200" aria-valuenow="0"><div id="overallFill"></div></div>
+  <div id="worldSelector" class="world-selector">
+    <button id="prevWorld" title="Previous world" aria-label="Previous world">‹</button><div class="world-select-name"><span id="worldIcon"></span><div><small id="worldNo"></small><strong id="worldTitle"></strong></div></div><button id="nextWorld" title="Next world" aria-label="Next world">›</button>
+  </div>
+  <div id="worldProgress" class="world-progress"><span id="worldRange"></span><span id="worldDone"></span></div>
+  <div class="stage-grid" id="stages"></div>
+
+  <div id="mapLegend" class="map-legend"><span><i class="legend current"></i> Playing</span><span><i class="legend complete"></i> Complete</span><span><i class="legend locked"></i> Locked</span></div>
+  <div class="helper"><div class="helper-emoji">🐻</div><div><strong>Little steps, big smiles!</strong><p>Finish a stage to open the next one.</p></div></div>
+</aside>
+<main class="main">
+  <div class="hero" id="hero">
+    <div class="hero-shape one"></div><div class="hero-shape two"></div><div class="hero-shape three"></div>
+    <div class="hero-copy"><div class="eyebrow" id="worldBadge">WORLD 1 · COUNTING GARDEN</div><h1 id="heroTitle">Let's count!</h1><p id="heroSubtitle">Every little explorer starts with one.</p></div>
+    <div class="hero-art" aria-hidden="true"><span class="float star1">✦</span><span class="float star2">✧</span><span class="float ball">3</span><span class="float block">2</span><span class="float sparkle">★</span><div class="mascot">🦊</div><span class="mascot-shadow"></span></div>
+  </div>
+  <div class="mobile-map"><button class="map-launch" id="openMap">🗺️ &nbsp; Adventure map</button></div>
+  <div class="little-bar" aria-label="Stage controls"><button type="button" id="littlePrev" class="little-btn" aria-label="Previous stage">◀</button><span id="littleStage">Stage 1</span><button type="button" id="littleNext" class="little-btn" aria-label="Next stage">▶</button><button type="button" id="littleReset" class="little-btn reset-btn" aria-label="Reset this age's progress">↺ Reset</button></div>
+  <section class="game-card" aria-label="Math quiz">
+    <div class="quiz-top"><div class="stage-tag"><span class="stage-number" id="stageNumber">1</span><div><small>STAGE</small><strong id="stageLabel">Counting</strong></div></div><div class="question-progress"><span id="questionLabel">Question 1 / 4</span><div id="questionDots" class="question-dots"></div><small id="tally" class="tally"></small></div><span id="questionTimer" class="question-timer" hidden style="font-weight:700;font-size:14px;white-space:nowrap;margin-right:8px"></span><button id="listen" class="listen-btn" title="Read question aloud" aria-label="Read question aloud">🔊</button></div>
+    <div id="gameContent"></div>
+    <div id="feedback" class="feedback" role="status" aria-live="polite"></div>
+  </section>
+  <div class="bottom-note"><span>💛</span> Take your time and have fun! A countdown (15 to 30 seconds per question) can be switched on in the grown-up corner.</div>
+</main>
+</div>
+</div>
+<dialog id="parentDialog"><form method="dialog" class="dialog-inner"><div class="dialog-head"><span class="dialog-icon">⚙️</span><button value="close" class="icon-btn" aria-label="Close settings">✕</button></div><h2>Grown-up corner</h2><p>Progress is separate for each selected age. Change the age to choose a different learning path, without losing the other path.</p><div class="parent-stats"><div><strong id="parentDone">0</strong><span>Stages completed</span></div><div><strong id="parentStars">0</strong><span>Stars collected</span></div></div><p>Progress is saved in this browser. No child account or personal data is required.</p><button type="button" id="switchAgeSettings" class="secondary parent-age">Change learning age</button><button type="button" id="timerToggle" class="secondary parent-age">Question timer: off</button><button type="button" id="reset" class="reset">Reset this age’s progress</button><p id="resetMessage" class="reset-message"></p><div class="backup-box"><h3>Save and restore progress</h3><p id="storageStatus" class="storage-status" role="status"></p><div class="syllabus-box"><h3>Official class outline</h3><div id="syllabusList"></div></div><button type="button" id="exportProgress" class="secondary">Save backup file</button><label style="display:block;margin-top:12px;font-weight:700">Restore from a backup file<input type="file" id="importProgress" accept=".json,application/json" style="display:block;margin-top:6px;max-width:100%"></label><p id="importMessage" class="reset-message" role="status"></p></div></form></dialog>
+<div id="overlay"></div>
+</body>
+</html>

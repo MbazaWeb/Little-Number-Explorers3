@@ -1,0 +1,11 @@
+﻿{
+  "name": "little-number-explorers",
+  "version": "3.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Age-based math adventure, curriculum aligned with the Tanzanian primary maths syllabus.",
+  "scripts": {
+    "serve": "python -m http.server 8000",
+    "test": "node tests/game.test.cjs"
+  }
+}

@@ -1,0 +1,16 @@
+# Backup files left by edits
+*.bak
+*.bak-*
+*.bak2-*
+*.bak*
+
+# Node / OS / editor
+node_modules/
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Local scratch
+*.log
+.env
