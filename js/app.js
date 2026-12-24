@@ -13,6 +13,18 @@ function doneCount(){return state?Object.keys(state.stagePassed||{}).length:0}
 function run(){return state}
 function currentQuestions(){return G.getQuestions(age,state.stage,state.attempts[state.stage]||1)}
 function currentQuestion(){return currentQuestions()[state.index]}
+// ---------- Girl / boy color themes ----------
+// Purple and pink hues are recolored: girls get pink, boys get blue (no pink for boys).
+let gender=(()=>{try{return localStorage.getItem('lne-gender')||''}catch(e){return ''}})();
+const THEME_HUE={girl:330,boy:212};
+function hexToRgb(h){h=h.replace('#','');if(h.length===3)h=h.split('').map(c=>c+c).join('');return[0,2,4].map(i=>parseInt(h.slice(i,i+2),16)/255)}
+function rgbToHex(r,g,b){return[r,g,b].map(v=>Math.round(v*255).toString(16).padStart(2,'0')).join('')}
+function remapHue(hex6,targetHue,lo,hi){let[r,g,b]=hexToRgb(hex6);let mx=Math.max(r,g,b),mn=Math.min(r,g,b),L=(mx+mn)/2,d=mx-mn;let S=d===0?0:d/(1-Math.abs(2*L-1));if(S*100<8)return hex6;let H;if(mx===r)H=((g-b)/d)%6;else if(mx===g)H=(b-r)/d+2;else H=(r-g)/d+4;H=(H*60+360)%360;if(H<lo||H>hi)return hex6;let C=(1-Math.abs(2*L-1))*S,X=C*(1-Math.abs((targetHue/60)%2-1)),m=L-C/2;let k=Math.floor(targetHue/60)%6;let[r1,g1,b1]=[[C,X,0],[X,C,0],[0,C,X],[0,X,C],[X,0,C],[C,0,X]][k];return rgbToHex(r1+m,g1+m,b1+m)}
+const THEME_RANGE={girl:[170,345],boy:[250,345]};
+function themeHex(hex){if(!gender||!THEME_HUE[gender]||!/^#[0-9a-fA-F]{6}$/.test(hex))return hex;const[lo,hi]=THEME_RANGE[gender];return '#'+remapHue(hex.slice(1),THEME_HUE[gender],lo,hi)}
+function themeCss(css){if(!gender||!THEME_HUE[gender])return css;return css.replace(/(?<=[:\s,(])#([0-9a-fA-F]{8}|[0-9a-fA-F]{6}|[0-9a-fA-F]{4}|[0-9a-fA-F]{3})(?![0-9a-zA-Z_-])/g,(m,h)=>{let six=h.length<=4?h.slice(0,3).split('').map(c=>c+c).join(''):h.slice(0,6);let alpha=h.length===8?h.slice(6):(h.length===4?h[3]+h[3]:'');const[lo,hi]=THEME_RANGE[gender];return '#'+remapHue(six,THEME_HUE[gender],lo,hi)+alpha})}
+async function applyTheme(){let base=document.getElementById('baseStyle');let old=document.getElementById('themeStyle');if(!gender||!THEME_HUE[gender]){if(old)old.remove();if(base)base.disabled=false;document.body.classList.remove('theme-girl','theme-boy');return}document.body.classList.remove('theme-girl','theme-boy');document.body.classList.add('theme-'+gender);try{let css=await fetch('style.css',{cache:'no-cache'}).then(r=>r.text());let el=old||document.createElement('style');el.id='themeStyle';el.textContent=themeCss(css);if(!old)document.head.append(el);if(base)base.disabled=true}catch(e){if(base)base.disabled=false}}
+function setGender(g){gender=g;try{localStorage.setItem('lne-gender',g)}catch(e){}document.querySelectorAll('.gender-btn').forEach(b=>b.classList.toggle('selected',b.dataset.gender===g));applyTheme();if(typeof updateTop==='function')updateTop();renderAge()}
 function escapeHtml(str){return String(str).replace(/[&<>"']/g,s=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[s]))}
 function loadVoice(){if(!window.speechSynthesis)return;let vs=window.speechSynthesis.getVoices();let en=vs.filter(v=>/^en[-_]/i.test(v.lang));let rank=v=>{let s=0;if(/Natural/i.test(v.name))s+=4;if(/female|Libby|Sonia|Ava|Aria|Jenny|Hazel|Zira|Samantha|Karen|Tessa|Moira|Fiona|Serena|Susan|Kate/i.test(v.name))s+=3;if(/en-GB/i.test(v.lang))s+=2;else if(/en-US/i.test(v.lang))s+=1;if(/\bmale\b|David|Mark|George|Guy|Ryan|Daniel/i.test(v.name)&&!/female/i.test(v.name))s-=5;return s};en.sort((a,b)=>rank(b)-rank(a));voice=en[0]||null}
 try{if(navigator.storage?.persist)navigator.storage.persist().then(g=>{storageSafe=!!g;renderStorageStatus()}).catch(()=>{})}catch(e){}
@@ -25,7 +37,7 @@ function bell(ctx,freq,start,dur,vol,cut=3000){let filt=ctx.createBiquadFilter()
 function getAudio(){const AC=window.AudioContext||window.webkitAudioContext;if(!AC||!storage.sound)return null;audioContext ||= new AC();if(audioContext.state==='suspended')audioContext.resume().catch(()=>{});return audioContext}
 function chime(good){reactMascot(good);try{let ctx=getAudio();if(!ctx)return;let t=ctx.currentTime;if(good){[523.25,659.25,783.99,1046.5].forEach((f,i)=>bell(ctx,f,t+i*.09,.75,.09))}else{bell(ctx,392,t,.22,.07,1400);bell(ctx,311.13,t+.2,.34,.07,1400)}}catch(e){}}
 function fanfare(big){try{let ctx=getAudio();if(!ctx)return;let t=ctx.currentTime+.05,step=big?.11:.13;let up=big?[523.25,659.25,783.99,1046.5,783.99,1046.5,1318.5]:[523.25,659.25,783.99,1046.5];up.forEach((f,i)=>bell(ctx,f,t+i*step,big?.9:.6,.1));let end=t+up.length*step;[523.25,659.25,783.99,1046.5].forEach(f=>bell(ctx,f,end,big?2:1.3,.07))}catch(e){}}
-function celebrate(big=false){if(window.matchMedia('(prefers-reduced-motion: reduce)').matches)return;let c=['#8e70df','#ffc859','#65cb91','#f08bae','#70b9ef','#ff8a65'];let kinds=['round','strip','square'];let n=big?150:70;for(let i=0;i<n;i++){let d=document.createElement('i');d.className='confetti '+kinds[i%3];d.style.left=(Math.random()*100)+'%';d.style.background=c[i%c.length];d.style.setProperty('--dx',((Math.random()-.5)*240)+'px');d.style.setProperty('--spin',((Math.random()<.5?-1:1)*(360+Math.random()*720))+'deg');d.style.animationDelay=(Math.random()*.6)+'s';d.style.animationDuration=(1.8+Math.random()*1.4)+'s';document.body.append(d);setTimeout(()=>d.remove(),4000)}if(big)starRain()}
+function celebrate(big=false){if(window.matchMedia('(prefers-reduced-motion: reduce)').matches)return;let c=['#8e70df','#ffc859','#65cb91','#f08bae','#70b9ef','#ff8a65'].map(themeHex);let kinds=['round','strip','square'];let n=big?150:70;for(let i=0;i<n;i++){let d=document.createElement('i');d.className='confetti '+kinds[i%3];d.style.left=(Math.random()*100)+'%';d.style.background=c[i%c.length];d.style.setProperty('--dx',((Math.random()-.5)*240)+'px');d.style.setProperty('--spin',((Math.random()<.5?-1:1)*(360+Math.random()*720))+'deg');d.style.animationDelay=(Math.random()*.6)+'s';d.style.animationDuration=(1.8+Math.random()*1.4)+'s';document.body.append(d);setTimeout(()=>d.remove(),4000)}if(big)starRain()}
 function starRain(){let em=['⭐','🌟','✨','🎉'];for(let i=0;i<18;i++){let s=document.createElement('span');s.className='star-rain';s.textContent=em[i%em.length];s.style.left=(Math.random()*100)+'%';s.style.animationDelay=(Math.random()*1)+'s';s.style.animationDuration=(2.2+Math.random()*1.2)+'s';document.body.append(s);setTimeout(()=>s.remove(),4600)}}
 function updateTop(){
  document.body.classList.toggle('little-kids',!!age&&age<=5&&!$('gameLayout').hidden);
@@ -39,7 +51,7 @@ function renderAge(){
  let p=selectedAge?G.getProfile(selectedAge):null,completed=selectedAge?Object.keys(storage.profiles[selectedAge]?.stagePassed||{}).length:0;
  $('ageSummary').innerHTML=p?'<span class="age-summary-icon">'+ageIcons[selectedAge-2]+'</span><div><strong>Age '+selectedAge+' · '+p.title+'</strong><p>'+p.summary+'</p></div>':'<span class="age-summary-icon">🌱</span><div><strong>Choose your age</strong><p>We will show you the games for your level.</p></div>';
  if(document.activeElement!==$('childName'))$('childName').value=storage.name||'';
- $('startAge').disabled=!p||!storage.name;if($('startExam'))$('startExam').disabled=!p||!storage.name;$('startAge').textContent=completed?'🗺️ Continue adventure':'🗺️ Start adventure';$('cancelAge').hidden=!age;
+ $('startAge').disabled=!p||!storage.name||!gender;if($('startExam'))$('startExam').disabled=!p||!storage.name||!gender;$('startAge').textContent=completed?'🗺️ Continue adventure':'🗺️ Start adventure';$('cancelAge').hidden=!age;
 }
 function showAge(){stopSpeech();persist();closeMap();selectedAge=age;$('ageSetup').hidden=false;$('gameLayout').hidden=true;renderAge();updateTop();window.scrollTo({top:0,behavior:'smooth'})}
 async function enterAge(a,announce=true){if(!G.ages.includes(a))return;await G.preloadAge(a);persist();age=a;state=G.sanitize(storage.profiles[a],a);state.attempts[state.stage] ||= 1;counted.clear();mapWorld=Math.floor((state.stage-1)/20);$('ageSetup').hidden=true;$('gameLayout').hidden=false;persist();renderAll();if(announce&&!state.finished)speakQuestion()}
@@ -83,7 +95,7 @@ function renderExamIntro() {
     + '<h2>Exam · Age ' + exam.age + '</h2>'
     + '<p class="exam-rules">'
       + exam.questions.length + ' questions drawn from ages 2 to ' + exam.age + '. '
-      + 'Each question has its own timer (15–30 seconds). The whole exam has a 20-minute limit. '
+      + 'Each question has its own timer (10–45 seconds, based on difficulty). The whole exam has a 20-minute limit. '
       + 'No retries — answer each question once. Your score will be saved.'
     + '</p>'
     + '<div class="exam-actions">'
@@ -413,7 +425,7 @@ setInterval(examTick, 250);
 function renderMap(){
  if(!state)return;
  const w=G.getWorlds(age)[mapWorld],first=mapWorld*20+1,last=first+19,available=G.unlocked(state),count=Array.from({length:20},(_,i)=>i+first).filter(i=>state.stagePassed&&state.stagePassed[i]).length;
- $('mapPanel').style.setProperty('--world',w.color);$('mapPanel').style.setProperty('--world-pale',w.pastel);
+ $('mapPanel').style.setProperty('--world',themeHex(w.color));$('mapPanel').style.setProperty('--world-pale',themeHex(w.pastel));
  $('worldIcon').textContent=w.icon;$('worldNo').textContent='World '+(mapWorld+1)+' of 10';$('worldTitle').textContent=w.name;$('worldRange').textContent='Stages '+first+'–'+last;$('worldDone').textContent=count+'/20 passed';$('prevWorld').disabled=mapWorld===0;$('nextWorld').disabled=mapWorld===9;
  let out='';for(let i=first;i<=last;i++){let stars=state.stars[i]||0,passed=state.stagePassed&&state.stagePassed[i],locked=i>available&&!passed,current=i===state.stage;let cls='stage-tile'+(passed?' passed':'')+(current?' playing':'');let sub=passed?'<small aria-hidden="true">'+('★'.repeat(stars))+'</small>':locked?'<span class="tile-lock" aria-hidden="true">🔒</span>':'';out+='<button class="'+cls+'" data-stage="'+i+'" '+(locked?'disabled':'')+' aria-label="Stage '+i+(locked?', locked':passed?', '+stars+' stars':' start')+'" '+(current?'aria-current="step"':'')+'><span>'+i+'</span>'+sub+'</button>'}
  $('stages').innerHTML=out;
@@ -562,6 +574,7 @@ $('timerToggle').onclick=()=>{storage.timer=!storage.timer;persist();updateTimer
 $('prevWorld').onclick=()=>{mapWorld=Math.max(0,mapWorld-1);renderMap()};$('nextWorld').onclick=()=>{mapWorld=Math.min(9,mapWorld+1);renderMap()};
 $('openMap').onclick=openMap;$('closeMap').onclick=closeMap;$('overlay').onclick=closeMap;
 $('childName').addEventListener('input',e=>{storage.name=G.cleanName(e.target.value);persist();renderAge()});
+document.querySelectorAll('.gender-btn').forEach(b=>{b.classList.toggle('selected',b.dataset.gender===gender);b.onclick=()=>setGender(b.dataset.gender)});applyTheme();
 $('startAge').onclick=async()=>{if(storage.name)await enterAge(selectedAge)};if($('startExam'))$('startExam').onclick=()=>{if(storage.name&&selectedAge)beginExam(selectedAge)};$('cancelAge').onclick=()=>{$('ageSetup').hidden=true;$('gameLayout').hidden=false;renderAll()};$('changeAge').onclick=showAge;
 $('sound').onclick=()=>{storage.sound=!storage.sound;persist();if(!storage.sound)stopSpeech();else say('Sound on');updateTop()};
 $('listen').onclick=()=>{if(state&&!state.finished){if(!window.speechSynthesis){$('feedback').textContent='Voice prompts are not available in this browser.';return}speakQuestion(true)}};

@@ -548,3 +548,9 @@ img,svg,canvas,video{max-width:100%;height:auto}
   .answer-row .choice:not(:disabled):hover,.stage-tile:not(:disabled):hover,.age-tile:hover,.map-launch:hover{box-shadow:0 10px 22px #3b82e655,0 0 0 3px #3b82e633}
   button:not(:disabled):hover{box-shadow:0 8px 18px #3b82e644}
 }
+
+/* ===== Girl / boy color choice ===== */
+.gender-pick{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:0 0 14px}
+.gender-pick p{margin:0;font-weight:900;color:var(--ink)}
+.gender-btn{min-height:48px;padding:0 18px;border-radius:16px;border:2px solid #e9e2fa;background:#fff;font-weight:1000;font-size:16px;cursor:pointer}
+.gender-btn.selected{border-color:#3b82e6;box-shadow:0 0 0 3px #3b82e633}

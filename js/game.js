@@ -218,8 +218,8 @@ function makeQuestion(r,age,p,l,cc,topic,i,table=null){if(topic==='mixed'){let p
  case 'puzzle':return rand(r,0,1)===0?qPuzzle(r,age,p,l,cc):qPuzzlePattern(r,age,p,l,cc);
  default:throw new Error('Invalid skill: '+topic)
 }}
-// Seconds allowed per question on the countdown: 15 for easy questions, up to 30 for the hardest.
-function questionSeconds(q){let s=15;const harder=['missing','multiStep','word','multiply','divide','order','skip','greater','bonds','halves','round','puzzle','area','circumference','convert','decimals','ratios','exponents','pythagoras','fractions','profitloss','speed'];if(harder.includes(q.kind))s+=5;if(q.kind==='multiStep'||q.kind==='word')s+=5;if(typeof q.answer==='number'&&q.answer>=100)s+=5;return Math.min(30,s)}
+// Seconds allowed per question on the countdown: 10 for easy questions, up to 45 (never more) for the hardest.
+function questionSeconds(q){let s=10;const harder=['missing','multiStep','word','multiply','divide','order','skip','greater','bonds','halves','round','puzzle','area','circumference','convert','decimals','ratios','exponents','pythagoras','fractions','profitloss','speed'];if(harder.includes(q.kind))s+=10;if(q.kind==='multiStep'||q.kind==='word')s+=10;if(typeof q.answer==='number'&&q.answer>=100)s+=5;if(typeof q.answer==='number'&&q.answer>=1000)s+=10;return Math.min(45,s)}
 
 // ---- Worksheet-style practice for ages 5–7 (picture addition, column addition, part-part-whole) ----
 function qPictureAdd(r,age,p,l,cc){let max=age<=5?20:30,a=rand(r,1,max-1),b=rand(r,1,max-a),ans=a+b,obj=pick(r,['🍎','⭐','🚗','🐟','🌟']);return {kind:'picadd',prompt:'Add the pictures. Write the answer.',speak:'How many altogether? '+word(a)+' plus '+word(b)+'.',show:obj.repeat(a)+'  +  '+obj.repeat(b)+'  =  ?',answer:ans,options:optionNums(r,ans,max,3),hint:'Count the pictures in both groups, then add them together.'}}
