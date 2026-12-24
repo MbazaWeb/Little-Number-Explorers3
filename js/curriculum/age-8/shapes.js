@@ -1,6 +1,6 @@
 ﻿// Age 8 — Standard III — Shapes: naming, sides/corners, points and lines.
 // Each question carries a `diagram` SVG built by ../diagram.js.
-import { pick, shuffle } from '../shared.js';
+import { pick, shuffle, shapes as SHAPE_DATA } from '../shared.js';
 import * as D from '../diagram.js';
 
 export const meta = { id:'shapes', label:'Shapes', icon:'🔷' };
@@ -29,7 +29,11 @@ export function name(r, age, profile, level, cc) {
     diagram: D.forShape(s.name),
     answer: s.name,
     options: options.map(o => o.name),
-    data: options.map(o => ({ key: o.name, label: o.name })),
+    data: options.map(o => {
+      const name = typeof o === 'string' ? o : (o.name || o.key || o);
+      const info = SHAPE_DATA.find(s => s.key === name);
+      return info ? { key: info.key, label: info.label, symbol: info.symbol, color: info.color } : { key: name, label: name };
+    }),
     hint: 'Count the sides and corners of the shape.',
   };
 }
@@ -73,7 +77,10 @@ export function identify(r, age, profile, level, cc) {
     diagram: D.forLineTerm(t.term),
     answer: t.term,
     options: options.map(o => o.term),
-    data: options.map(o => ({ key: o.term, label: o.term })),
+    data: options.map(o => {
+      const term = typeof o === 'string' ? o : (o.term || o);
+      return { key: term, label: term };
+    }),
     hint: 'A point is just a dot. A line goes on forever in both directions. A segment has two endpoints. A ray has one endpoint.',
   };
 }
