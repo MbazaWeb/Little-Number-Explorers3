@@ -543,11 +543,8 @@ img,svg,canvas,video{max-width:100%;height:auto}
   .stage-tile.playing:hover{animation:none}
 }
 
-/* Hover glow in green or blue */
+/* Hover glow in blue */
 @media (hover:hover) and (pointer:fine){
-  .answer-row .choice:nth-child(odd):not(:disabled):hover{box-shadow:0 10px 22px #2fb56a55,0 0 0 3px #2fb56a33}
-  .answer-row .choice:nth-child(even):not(:disabled):hover{box-shadow:0 10px 22px #3b82e655,0 0 0 3px #3b82e633}
-  .stage-tile:not(:disabled):hover{box-shadow:0 10px 22px #2fb56a55,0 0 0 3px #2fb56a33}
-  .age-tile:hover,.map-launch:hover{box-shadow:0 10px 22px #3b82e655,0 0 0 3px #3b82e633}
+  .answer-row .choice:not(:disabled):hover,.stage-tile:not(:disabled):hover,.age-tile:hover,.map-launch:hover{box-shadow:0 10px 22px #3b82e655,0 0 0 3px #3b82e633}
   button:not(:disabled):hover{box-shadow:0 8px 18px #3b82e644}
 }
