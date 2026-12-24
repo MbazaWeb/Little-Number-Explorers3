@@ -285,8 +285,8 @@ function sanitize(d,age){let f=fresh(age);if(!d||d.age!==age)return f;f.exams=(A
 function unlocked(d){let s=1;while(s<200&&d.stagePassed&&d.stagePassed[s])s++;if(s<200&&(!d.stagePassed||!d.stagePassed[s]))return s;return Math.min(200,s)}
 function earned(misses){return misses.length===0?3:misses.length<=2?2:1}
 
-function freshStore(){return {version:2,age:null,name:'',sound:true,timer:true,timerSet:false,profiles:{}}}
-function sanitizeStore(raw){let f=freshStore();if(!raw||raw.version!==2)return f;f.sound=raw.sound!==false;f.timerSet=raw.timerSet===true;f.timer=f.timerSet?raw.timer===true:true;f.name=cleanName(raw.name);for(let a of ages){if(raw.profiles?.[a])f.profiles[a]=sanitize(raw.profiles[a],a)}if(ages.includes(raw.age))f.age=raw.age;return f}
+function freshStore(){return {version:2,age:null,name:'',sound:true,timer:true,timerPick:false,profiles:{}}}
+function sanitizeStore(raw){let f=freshStore();if(!raw||raw.version!==2)return f;f.sound=raw.sound!==false;f.timerPick=raw.timerPick===true;f.timer=f.timerPick?raw.timer===true:true;f.name=cleanName(raw.name);for(let a of ages){if(raw.profiles?.[a])f.profiles[a]=sanitize(raw.profiles[a],a)}if(ages.includes(raw.age))f.age=raw.age;return f}
 function recordPractice(d,topic){if(!topics[topic])throw new Error('Unknown practice skill.');d.practice=d.practice||{};d.practice[topic]=Math.min(9999,(d.practice[topic]||0)+1);return d}
 const BACKUP_FORMAT='little-number-explorers-backup';
 function exportBackup(store){return JSON.stringify({format:BACKUP_FORMAT,exportedAt:new Date().toISOString(),store:sanitizeStore(store)},null,2)}

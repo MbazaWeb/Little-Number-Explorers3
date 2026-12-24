@@ -570,7 +570,7 @@ function renderTimer(){
 }
 setInterval(renderTimer,250);
 function updateTimerToggle(){$('timerToggle').textContent='Question timer: '+(storage.timer?'on':'off')}
-$('timerToggle').onclick=()=>{storage.timer=!storage.timer;storage.timerSet=true;persist();updateTimerToggle();renderTimer()};
+$('timerToggle').onclick=()=>{storage.timer=!storage.timer;storage.timerPick=true;persist();updateTimerToggle();renderTimer()};
 $('prevWorld').onclick=()=>{mapWorld=Math.max(0,mapWorld-1);renderMap()};$('nextWorld').onclick=()=>{mapWorld=Math.min(9,mapWorld+1);renderMap()};
 $('openMap').onclick=openMap;$('closeMap').onclick=closeMap;$('overlay').onclick=closeMap;
 $('childName').addEventListener('input',e=>{storage.name=G.cleanName(e.target.value);persist();renderAge()});
