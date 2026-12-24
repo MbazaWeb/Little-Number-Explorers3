@@ -526,3 +526,19 @@ img,svg,canvas,video{max-width:100%;height:auto}
   .answer-row{gap:8px}
   .game-card{padding:12px}
 }
+
+/* ===== Celebrations and pointer feedback ===== */
+.confetti{animation:confettiFall linear forwards}
+.confetti.round{border-radius:50%;width:11px;height:11px}
+.confetti.strip{width:6px;height:16px;border-radius:3px}
+.confetti.square{width:9px;height:9px;border-radius:2px}
+@keyframes confettiFall{0%{transform:translate(0,-20px) rotate(0)}100%{transform:translate(var(--dx,0px),110vh) rotate(var(--spin,720deg));opacity:.15}}
+.star-rain{position:fixed;top:-40px;z-index:9999;font-size:30px;pointer-events:none;animation:starFall linear forwards}
+@keyframes starFall{0%{transform:translateY(0) scale(.6);opacity:0}10%{opacity:1}100%{transform:translateY(110vh) rotate(360deg) scale(1.1);opacity:.6}}
+.feedback.success{animation:popIn .45s cubic-bezier(.2,.9,.3,1.2) both}
+.feedback.retry{animation:wobble .5s ease-in-out}
+@media (hover:hover) and (pointer:fine){
+  button:not(:disabled),.choice,.stage-tile,.age-tile,.map-launch,.object.countable,.compare-group,.drag-item{transition:transform .18s cubic-bezier(.2,.9,.3,1.2),filter .18s ease,box-shadow .18s ease}
+  button:not(:disabled):hover,.choice:not(:disabled):hover,.stage-tile:not(:disabled):hover,.age-tile:hover,.map-launch:hover,.object.countable:hover,.compare-group:hover,.drag-item:hover{transform:scale(1.07) translateY(-2px);filter:brightness(1.05);box-shadow:0 8px 18px #6b4bc62e}
+  .stage-tile.playing:hover{animation:none}
+}

@@ -21,9 +21,12 @@ function say(s,force=false){if((!storage.sound&&!force)||!window.speechSynthesis
 function stopSpeech(){try{window.speechSynthesis?.cancel()}catch(e){}}
 function speakQuestion(force=false){let q=currentQuestion(),speech=q.speak;if(q.expression)speech+=' '+q.expression.replaceAll('×',' times ').replaceAll('÷',' divided by ').replaceAll('−',' minus ').replaceAll('+',' plus ').replaceAll('=',' equals ').replaceAll('?',' unknown ').replaceAll('(',' open parentheses ').replaceAll(')',' close parentheses ');say(speech,force)}
 function reactMascot(good){let m=document.querySelector('.mascot');if(!m)return;m.classList.remove('cheer','oops');void m.offsetWidth;m.classList.add(good?'cheer':'oops');m.addEventListener('animationend',()=>m.classList.remove('cheer','oops'),{once:true})}
-function bell(ctx,freq,start,dur,vol){let filt=ctx.createBiquadFilter();filt.type='lowpass';filt.frequency.value=3000;filt.connect(ctx.destination);[[1,1],[2,.35],[3,.12]].forEach(([mult,amp])=>{let o=ctx.createOscillator(),g=ctx.createGain();o.type='sine';o.frequency.value=freq*mult;o.connect(g);g.connect(filt);g.gain.setValueAtTime(.0001,start);g.gain.exponentialRampToValueAtTime(vol*amp,start+.012);g.gain.exponentialRampToValueAtTime(.0001,start+dur);o.start(start);o.stop(start+dur+.05)})}
-function chime(good){reactMascot(good);if(!storage.sound)return;try{const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;audioContext ||= new AC();if(audioContext.state==='suspended')audioContext.resume().catch(()=>{});let t=audioContext.currentTime;if(good){[523.25,659.25,783.99,1046.5].forEach((f,i)=>bell(audioContext,f,t+i*.09,.75,.09))}else{let o=audioContext.createOscillator(),g=audioContext.createGain();o.type='triangle';o.frequency.setValueAtTime(330,t);o.frequency.exponentialRampToValueAtTime(247,t+.25);g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.08,t+.02);g.gain.exponentialRampToValueAtTime(.0001,t+.3);o.connect(g);g.connect(audioContext.destination);o.start(t);o.stop(t+.32)}}catch(e){}}
-function celebrate(){if(window.matchMedia('(prefers-reduced-motion: reduce)').matches)return;let c=['#8e70df','#ffc859','#65cb91','#f08bae','#70b9ef'];for(let i=0;i<44;i++){let d=document.createElement('i');d.className='confetti';d.style.left=Math.random()*100+'%';d.style.background=c[i%c.length];d.style.animationDelay=Math.random()*.5+'s';d.style.animationDuration=(1.2+Math.random())+'s';document.body.append(d);setTimeout(()=>d.remove(),3000)}}
+function bell(ctx,freq,start,dur,vol,cut=3000){let filt=ctx.createBiquadFilter();filt.type='lowpass';filt.frequency.value=cut;filt.connect(ctx.destination);[[1,1],[2,.35],[3,.12]].forEach(([mult,amp])=>{let o=ctx.createOscillator(),g=ctx.createGain();o.type='sine';o.frequency.value=freq*mult;o.connect(g);g.connect(filt);g.gain.setValueAtTime(.0001,start);g.gain.exponentialRampToValueAtTime(vol*amp,start+.012);g.gain.exponentialRampToValueAtTime(.0001,start+dur);o.start(start);o.stop(start+dur+.05)})}
+function getAudio(){const AC=window.AudioContext||window.webkitAudioContext;if(!AC||!storage.sound)return null;audioContext ||= new AC();if(audioContext.state==='suspended')audioContext.resume().catch(()=>{});return audioContext}
+function chime(good){reactMascot(good);try{let ctx=getAudio();if(!ctx)return;let t=ctx.currentTime;if(good){[523.25,659.25,783.99,1046.5].forEach((f,i)=>bell(ctx,f,t+i*.09,.75,.09))}else{bell(ctx,392,t,.22,.07,1400);bell(ctx,311.13,t+.2,.34,.07,1400)}}catch(e){}}
+function fanfare(big){try{let ctx=getAudio();if(!ctx)return;let t=ctx.currentTime+.05,step=big?.11:.13;let up=big?[523.25,659.25,783.99,1046.5,783.99,1046.5,1318.5]:[523.25,659.25,783.99,1046.5];up.forEach((f,i)=>bell(ctx,f,t+i*step,big?.9:.6,.1));let end=t+up.length*step;[523.25,659.25,783.99,1046.5].forEach(f=>bell(ctx,f,end,big?2:1.3,.07))}catch(e){}}
+function celebrate(big=false){if(window.matchMedia('(prefers-reduced-motion: reduce)').matches)return;let c=['#8e70df','#ffc859','#65cb91','#f08bae','#70b9ef','#ff8a65'];let kinds=['round','strip','square'];let n=big?150:70;for(let i=0;i<n;i++){let d=document.createElement('i');d.className='confetti '+kinds[i%3];d.style.left=(Math.random()*100)+'%';d.style.background=c[i%c.length];d.style.setProperty('--dx',((Math.random()-.5)*240)+'px');d.style.setProperty('--spin',((Math.random()<.5?-1:1)*(360+Math.random()*720))+'deg');d.style.animationDelay=(Math.random()*.6)+'s';d.style.animationDuration=(1.8+Math.random()*1.4)+'s';document.body.append(d);setTimeout(()=>d.remove(),4000)}if(big)starRain()}
+function starRain(){let em=['⭐','🌟','✨','🎉'];for(let i=0;i<18;i++){let s=document.createElement('span');s.className='star-rain';s.textContent=em[i%em.length];s.style.left=(Math.random()*100)+'%';s.style.animationDelay=(Math.random()*1)+'s';s.style.animationDuration=(2.2+Math.random()*1.2)+'s';document.body.append(s);setTimeout(()=>s.remove(),4600)}}
 function updateTop(){
  document.body.classList.toggle('little-kids',!!age&&age<=5&&!$('gameLayout').hidden);
  const n=doneCount(),s=totalStars();$('starTotal').textContent=s;$('mapDone').textContent=n;$('overallFill').style.width=(n/200*100)+'%';$('overallFill').parentElement.setAttribute('aria-valuenow',n);
@@ -142,6 +145,7 @@ function examBarHtml() {
 function renderExamResult(record) {
   if (!record) return;
   const passed = record.percent >= 80;
+  if (passed) { celebrate(true); fanfare(true); }
   // Gather wrong questions
   const wrong = (exam.answers || []).filter(a => !a.correct).map(a => a.q);
   // Build wrong list (max 6 shown, more → ellipsis)
@@ -505,7 +509,7 @@ function correctCount(r){let done=r.answered?r.index+1:r.index;return Math.max(0
 function finishStage(){let r=state,total=currentQuestions().length,correct=correctCount(r),passed=correct>=G.passThreshold(age),stars=G.earned(r.misses);r.finished=true;
  if(passed){r.stagePassed=r.stagePassed||{};r.stagePassed[r.stage]=true;if(r.stage<200)r.stage=r.stage+1;mapWorld=Math.floor((r.stage-1)/20)}
  r.stars[r.stage]=Math.max(r.stars[r.stage]||0,stars);
- persist();renderAll();celebrate();
+ persist();renderAll();if(passed){celebrate(r.stage===200);fanfare(r.stage===200)}
  if(passed)say(r.stage===200?'You finished the whole adventure!':'Stage complete. Well done!');
  else say('Good try. You got '+correct+' out of '+total+'. You need '+G.passThreshold(age)+' to unlock the next stage.');
 }
