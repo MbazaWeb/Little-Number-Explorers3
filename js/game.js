@@ -285,8 +285,9 @@ function sanitize(d,age){let f=fresh(age);if(!d||d.age!==age)return f;f.exams=(A
 function unlocked(d){let s=1;while(s<200&&d.stagePassed&&d.stagePassed[s])s++;if(s<200&&(!d.stagePassed||!d.stagePassed[s]))return s;return Math.min(200,s)}
 function earned(misses){return misses.length===0?3:misses.length<=2?2:1}
 
-function freshStore(){return {version:2,age:null,name:'',sound:true,timer:true,timerPick:false,profiles:{}}}
-function sanitizeStore(raw){let f=freshStore();if(!raw||raw.version!==2)return f;f.sound=raw.sound!==false;f.timerPick=raw.timerPick===true;f.timer=f.timerPick?raw.timer===true:true;f.name=cleanName(raw.name);for(let a of ages){if(raw.profiles?.[a])f.profiles[a]=sanitize(raw.profiles[a],a)}if(ages.includes(raw.age))f.age=raw.age;return f}
+function freshStore(){return {version:2,age:null,name:'',gender:'',sound:true,timer:true,timerPick:false,profiles:{},activeId:null,children:[]}}
+function sanitizeKid(k){if(!k||typeof k!=='object'||typeof k.id!=='string')return null;let o={id:k.id.slice(0,40),name:cleanName(k.name),gender:(k.gender==='girl'||k.gender==='boy')?k.gender:'',age:ages.includes(k.age)?k.age:null};if(k.profiles&&typeof k.profiles==='object'){o.profiles={};for(let a of ages)if(k.profiles[a])o.profiles[a]=sanitize(k.profiles[a],a)}return o}
+function sanitizeStore(raw){let f=freshStore();if(!raw||raw.version!==2)return f;f.sound=raw.sound!==false;f.timerPick=raw.timerPick===true;f.timer=f.timerPick?raw.timer===true:true;f.name=cleanName(raw.name);for(let a of ages){if(raw.profiles?.[a])f.profiles[a]=sanitize(raw.profiles[a],a)}if(ages.includes(raw.age))f.age=raw.age;f.gender=(raw.gender==='girl'||raw.gender==='boy')?raw.gender:'';f.activeId=typeof raw.activeId==='string'?raw.activeId.slice(0,40):null;f.children=(Array.isArray(raw.children)?raw.children:[]).map(sanitizeKid).filter(Boolean).slice(0,50);return f}
 function recordPractice(d,topic){if(!topics[topic])throw new Error('Unknown practice skill.');d.practice=d.practice||{};d.practice[topic]=Math.min(9999,(d.practice[topic]||0)+1);return d}
 const BACKUP_FORMAT='little-number-explorers-backup';
 function exportBackup(store){return JSON.stringify({format:BACKUP_FORMAT,exportedAt:new Date().toISOString(),store:sanitizeStore(store)},null,2)}

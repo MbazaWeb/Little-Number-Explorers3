@@ -557,3 +557,23 @@ img,svg,canvas,video{max-width:100%;height:auto}
 
 /* Home-page exam report: make the hidden attribute win over the layout rules */
 .age-banner[hidden],.age-picker[hidden],#homeReport[hidden]{display:none!important}
+
+/* Saved users (children) on the home page */
+.kid-list{display:grid;gap:10px;margin:0 0 14px}
+.kid-card{display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:18px;background:#fff;border:2px solid #f3d6e6;cursor:pointer}
+.kid-card.active{border-color:#d86aa0;background:#fff3f9}
+.kid-avatar{font-size:30px}
+.kid-info{flex:1;display:flex;flex-direction:column}
+.kid-info small{color:#8a6f7d}
+.kid-edit{border:0;background:transparent;font-size:20px;cursor:pointer;padding:6px 10px;border-radius:12px}
+.kid-add{width:100%}
+.kid-empty{color:#8a6f7d;margin:0}
+.kid-actions{margin:12px 0 4px}
+.kid-actions button{width:100%}
+
+/* Hide form fields on the home page until Add new user or Edit is pressed */
+#ageSetup .age-picker > [hidden]{display:none!important}
+
+/* Menu for the chosen user */
+.kid-menu{text-align:center;margin:6px 0 12px}
+.kid-menu h3{margin:0;color:#3d2a3a;font-size:20px}

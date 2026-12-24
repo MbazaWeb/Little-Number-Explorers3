@@ -17,11 +17,11 @@
 </header>
 <section id="ageSetup" class="age-setup" aria-label="Choose learning age">
   <div class="age-banner"><div class="age-bubble" aria-hidden="true">🦊<span>✦</span><i>123</i></div><div><h1>Let's find your<br>math adventure!</h1><p>Pick your age to play at the right level.</p></div><div class="age-banner-decoration" aria-hidden="true">★</div></div>
-  <div class="age-picker"><div class="age-header"><div><h2>How old are you?</h2><p>Every age has its own 200 stages.</p></div><button id="cancelAge" class="secondary" hidden>Cancel</button></div>
+  <div id="kidList" class="kid-list"></div><div class="age-picker"><div class="age-header"><div><h2>How old are you?</h2><p>Every age has its own 200 stages.</p></div><button id="cancelAge" class="secondary" hidden>Cancel</button></div>
   <div class="gender-pick" role="group" aria-label="Choose your colors"><p>Pick your colors:</p><button type="button" class="gender-btn" data-gender="girl">👧 Girl colors</button><button type="button" class="gender-btn" data-gender="boy">👦 Boy colors</button></div>
   <div id="ageGrid" class="age-grid"></div>
   <div id="ageSummary" class="age-summary"><span class="age-summary-icon">🌱</span><div><strong>Choose your age</strong><p>We will show you the games for your level.</p></div></div>
-  <label class="name-field">Child's name <span>(needed to start)</span><input id="childName" maxlength="20" autocomplete="off" placeholder="Type the child's name"></label><button id="startAge" class="primary start-age" disabled>🗺️ Start adventure</button><button id="startExam" class="primary start-age" disabled style="background:linear-gradient(160deg,#ff9f5c,#e07524);border-color:#c15f17;box-shadow:0 4px 0 #a44e12">📝 Take the exam</button><button id="homeReportBtn" class="secondary start-age">📊 Exam report</button></div>
+  <label class="name-field">Child's name <span>(needed to start)</span><input id="childName" maxlength="20" autocomplete="off" placeholder="Type the child's name"></label><div class="kid-actions"><button type="button" id="saveKid" class="primary" disabled>💾 Save</button></div><div id="kidMenu" class="kid-menu" hidden><h3 id="kidMenuTitle"></h3></div><button id="startAge" class="primary start-age" disabled>🗺️ Start adventure</button><button id="startExam" class="primary start-age" disabled style="background:linear-gradient(160deg,#ff9f5c,#e07524);border-color:#c15f17;box-shadow:0 4px 0 #a44e12">📝 Take the exam</button><button id="homeReportBtn" class="secondary start-age">📊 Exam report</button></div>
 <div id="homeReport" class="exam-intro" hidden></div>
 </section>
 <div class="layout" id="gameLayout" hidden>
