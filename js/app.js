@@ -475,6 +475,8 @@ function questionMat(q){
  if(q.diagram)return '<div class="diagram">'+q.diagram+'</div>';
  // Some generators give a text 'show' instead of a seq array; show the text rather than crash.
  if((q.kind==='order'||q.kind==='skip'||q.kind==='pattern')&&!Array.isArray(q.seq))return '<div class="equation-only">'+escapeHtml(String(q.show??''))+'</div>';
+ // Sign questions from the age-8 generator carry a text 'show' (no a/b): show that text, not 'undefined'.
+ if(q.kind==='numberCompare'&&q.a===undefined)return '<div class="equation-only">'+escapeHtml(String(q.show??''))+'</div>';
  // 'count' questions without a count (e.g. 'which group shows 3') show their text, not an object grid.
  if(q.kind==='count'&&q.n===undefined)return '<div class="equation-only">'+escapeHtml(String(q.show??''))+'</div>';
  switch(q.kind){
@@ -556,6 +558,9 @@ function questionKey(){return 's'+age+':'+state.stage+':'+(state.attempts[state.
 function timeUp(k){let r=state;if(r.answered||r.finished||timeUpKey===k)return;timeUpKey=k;if(!r.misses.includes(r.index))r.misses.push(r.index);persist();chime(false);say("Time's up. Let's try the next one.");renderQuestion()}
 function renderTimer(){
  let el=$('questionTimer');if(!el)return;
+ try{drawTimer(el)}catch(err){console.error('question timer:',err)}
+}
+function drawTimer(el){
  if(!state||state.finished){el.hidden=true;return}
  if(!storage.timer){el.hidden=true;return}
  el.hidden=false;
