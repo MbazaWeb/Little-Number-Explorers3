@@ -554,3 +554,6 @@ img,svg,canvas,video{max-width:100%;height:auto}
 .gender-pick p{margin:0;font-weight:900;color:var(--ink)}
 .gender-btn{min-height:48px;padding:0 18px;border-radius:16px;border:2px solid #e9e2fa;background:#fff;font-weight:1000;font-size:16px;cursor:pointer}
 .gender-btn.selected{border-color:#3b82e6;box-shadow:0 0 0 3px #3b82e633}
+
+/* Home-page exam report: make the hidden attribute win over the layout rules */
+.age-banner[hidden],.age-picker[hidden],#homeReport[hidden]{display:none!important}

@@ -4,6 +4,7 @@ import * as E from './exam.js';
 const $=id=>document.getElementById(id),KEY='little-number-explorers-v2';
 let timerKey='',timeUpKey='',timerStart=0,timerFrozen=null,storage=G.freshStore(),storageOK=true,storageSafe=false,age=null,state=null,selectedAge=null,mapWorld=0,resetPending=false,voice=null,audioContext=null,counted=new Map();
 let exam=null,examAttempts=0,examQTimerKey='',examQTimerStart=0,examQTimerFrozen=null,examTotalStart=0;
+function S(){if(exam){const answered=exam.answers.some(a=>a.index===exam.index);return{wrong:[],answered}}return state||{wrong:[],answered:false}}
 try{storage=G.sanitizeStore(JSON.parse(localStorage.getItem(KEY)||'null'))}catch(e){storageOK=false}
 const praise=['Great job!','You did it!','Excellent!','Super work!','Fantastic!','Hooray!'];
 const ageIcons=['🐣','🐻','🐰','🦊','🐯','🦁','🦉','🚀','🌟','🏆','👑'];
@@ -31,7 +32,9 @@ try{if(navigator.storage?.persist)navigator.storage.persist().then(g=>{storageSa
 try{loadVoice();if(window.speechSynthesis)window.speechSynthesis.addEventListener('voiceschanged',loadVoice)}catch(e){}
 function say(s,force=false){if((!storage.sound&&!force)||!window.speechSynthesis)return;try{window.speechSynthesis.cancel();let u=new SpeechSynthesisUtterance(s);u.lang=voice?.lang||'en-US';if(voice)u.voice=voice;let young=!(age&&age>=8);u.rate=young?.88:.95;u.pitch=young?1.12:1.04;u.volume=1;window.speechSynthesis.speak(u)}catch(e){}}
 function stopSpeech(){try{window.speechSynthesis?.cancel()}catch(e){}}
+function afterSpeech(cb,min=1200){const t0=Date.now();const busy=()=>!!window.speechSynthesis&&(window.speechSynthesis.speaking||window.speechSynthesis.pending);const tick=()=>{const waited=Date.now()-t0;if(waited<min||(busy()&&waited<20000)){setTimeout(tick,120)}else cb()};tick()}
 function speakQuestion(force=false){let q=currentQuestion(),speech=q.speak;if(q.expression)speech+=' '+q.expression.replaceAll('×',' times ').replaceAll('÷',' divided by ').replaceAll('−',' minus ').replaceAll('+',' plus ').replaceAll('=',' equals ').replaceAll('?',' unknown ').replaceAll('(',' open parentheses ').replaceAll(')',' close parentheses ');say(speech,force)}
+function speakExamQuestion(force=false){if(!exam)return;let q=exam.questions[exam.index];if(!q)return;let speech=q.speak||q.prompt;if(q.expression)speech+=' '+q.expression.replaceAll('×',' times ').replaceAll('÷',' divided by ').replaceAll('−',' minus ').replaceAll('+',' plus ').replaceAll('=',' equals ').replaceAll('?',' unknown ').replaceAll('(',' open parentheses ').replaceAll(')',' close parentheses ');say(speech,force)}
 function reactMascot(good){let m=document.querySelector('.mascot');if(!m)return;m.classList.remove('cheer','oops');void m.offsetWidth;m.classList.add(good?'cheer':'oops');m.addEventListener('animationend',()=>m.classList.remove('cheer','oops'),{once:true})}
 function bell(ctx,freq,start,dur,vol,cut=3000){let filt=ctx.createBiquadFilter();filt.type='lowpass';filt.frequency.value=cut;filt.connect(ctx.destination);[[1,1],[2,.35],[3,.12]].forEach(([mult,amp])=>{let o=ctx.createOscillator(),g=ctx.createGain();o.type='sine';o.frequency.value=freq*mult;o.connect(g);g.connect(filt);g.gain.setValueAtTime(.0001,start);g.gain.exponentialRampToValueAtTime(vol*amp,start+.012);g.gain.exponentialRampToValueAtTime(.0001,start+dur);o.start(start);o.stop(start+dur+.05)})}
 function getAudio(){const AC=window.AudioContext||window.webkitAudioContext;if(!AC||!storage.sound)return null;audioContext ||= new AC();if(audioContext.state==='suspended')audioContext.resume().catch(()=>{});return audioContext}
@@ -199,9 +202,10 @@ function renderExamResult(record) {
 }
 
 function renderExamReport() {
-  if (!state) return;
+  // Use the stage state when it is for this age; otherwise read the saved profile (exam started from home).
   const ageFilter = exam ? exam.age : age;
-  const stats = E.examStats(state, ageFilter);
+  const reportState = (state && age === ageFilter) ? state : G.sanitize(storage.profiles[ageFilter], ageFilter);
+  const stats = E.examStats(reportState, ageFilter);
   if (!stats.count) {
     $('gameContent').innerHTML = '<div class="exam-intro"><h2>No exams yet for age ' + ageFilter + '</h2>'
       + '<p>Take an exam to see your progress here.</p>'
@@ -273,6 +277,7 @@ function renderExamCurrent() {
   };
   // Feedback area
   renderExamFeedback();
+  speakExamQuestion();
 }
 
 function bindExamDrag(q) {
@@ -318,12 +323,13 @@ function answerExamQuestion(value) {
   const isCorrect = value === q.answer;
   exam.answers.push({ index: exam.index, q, given: value, correct: isCorrect });
   chime(isCorrect);
+  // Speak the result, then move on only after the voice has finished.
+  say(isCorrect ? 'Great job!' : 'Good try. The answer is ' + String(q.answer) + '.');
   // Freeze per-question timer
   examQTimerFrozen = Date.now() - examQTimerStart;
   renderExamFeedback();
-  // Auto-advance after 1.5s — same timing as stage time-up.
   const idxAtAnswer = exam.index;
-  setTimeout(() => {
+  afterSpeech(() => {
     if (exam && exam.index === idxAtAnswer && exam.answers.find(a => a.index === idxAtAnswer)) {
       advanceExam();
     }
@@ -384,7 +390,11 @@ function finishExamAndShow() {
       exam.answers.push({ index: i, q: exam.questions[i], given: null, correct: false });
     }
   }
-  const record = E.finishExam(state, exam);
+  // Save the exam to the profile of the exam's age. The stage state may be empty (exam started from home).
+  const sameAge = !!state && age === exam.age;
+  const target = sameAge ? state : (storage.profiles[exam.age] = storage.profiles[exam.age] || G.sanitize(undefined, exam.age));
+  const record = E.finishExam(target, exam);
+  if (!sameAge) storage.profiles[exam.age] = target;
   persist();
   renderExamResult(record);
 }
@@ -424,7 +434,7 @@ function examTick() {
     exam.answers.push({ index: exam.index, q, given: null, correct: false, timedOut: true });
     renderExamFeedback();
     // auto-advance after 1.5s
-    setTimeout(() => { if (exam && exam.index === exam.answers[exam.answers.length - 1].index) advanceExam(); }, 1500);
+    afterSpeech(() => { if (exam && exam.index === exam.answers[exam.answers.length - 1].index) advanceExam(); }, 1500);
   }
 }
 setInterval(examTick, 250);
@@ -445,21 +455,21 @@ function renderHeader(){updateTally();
  $('heroTitle').textContent=world.title;$('heroSubtitle').textContent=world.desc;$('stageNumber').textContent=state.stage;$('stageLabel').textContent=world.label;$('stageNumber').nextElementSibling.querySelector('small').textContent='STAGE';
  $('hero').style.setProperty('--world',world.color);
  let qs=currentQuestions();$('questionLabel').textContent=state.finished?'Stage complete!':'Question '+(state.index+1)+' / '+qs.length;
- $('questionDots').innerHTML=qs.map((_,i)=>'<i class="'+(state.finished||i<state.index||(i===state.index&&state.answered)?'done':i===state.index?'now':'')+'"></i>').join('');
+ $('questionDots').innerHTML=qs.map((_,i)=>'<i class="'+(state.finished||i<state.index||(i===state.index&&S().answered)?'done':i===state.index?'now':'')+'"></i>').join('');
  $('listen').disabled=state.finished;$('listen').style.opacity=state.finished?'.5':'1'
 }
 function objectGrid(n,item,opts={}){
  if(n===0)return '<div class="empty-mat">No pictures</div>';
  let compact=opts.compact||n>6,html='<div class="object-grid '+(compact?'compact':'')+'">';
- for(let i=0;i<n;i++){let crossed=opts.crossed&&i>=n-opts.crossed;if(opts.countable){let was=counted.has(i),mark=was?' counted':'';html+='<button type="button" class="object countable'+mark+'" data-object="'+i+'" data-count="'+(was?counted.get(i):'')+'" aria-label="Count picture '+(i+1)+'" '+(state.answered?'disabled':'')+'>'+item+'</button>'}else{html+='<span class="object'+(crossed?' crossed':'')+'" aria-hidden="true">'+item+'</span>'}}return html+'</div>'
+ for(let i=0;i<n;i++){let crossed=opts.crossed&&i>=n-opts.crossed;if(opts.countable){let was=counted.has(i),mark=was?' counted':'';html+='<button type="button" class="object countable'+mark+'" data-object="'+i+'" data-count="'+(was?counted.get(i):'')+'" aria-label="Count picture '+(i+1)+'" '+(S().answered?'disabled':'')+'>'+item+'</button>'}else{html+='<span class="object'+(crossed?' crossed':'')+'" aria-hidden="true">'+item+'</span>'}}return html+'</div>'
 }
-function dragTray(q){return '<div class="drag-tray">'+q.options.map((a,i)=>{let data=q.data?.find(x=>x.key===a),body=data?(data.symbol?'<span aria-hidden="true" style="color:'+data.color+'">'+data.symbol+'</span>':'<span class="color-dot" style="background:'+data.color+'"></span>'):escapeHtml(String(a)),cls='drag-item'+(state.wrong.includes(a)?' incorrect':'')+(state.answered&&a===q.answer?' correct':''),label=data?data.label:String(a);return '<button type="button" class="'+cls+'" data-index="'+i+'" aria-label="'+escapeHtml(label)+'" '+(state.answered||state.wrong.includes(a)?'disabled':'')+'>'+body+'</button>'}).join('')+'</div>'}
+function dragTray(q){return '<div class="drag-tray">'+q.options.map((a,i)=>{let data=q.data?.find(x=>x.key===a),body=data?(data.symbol?'<span aria-hidden="true" style="color:'+data.color+'">'+data.symbol+'</span>':'<span class="color-dot" style="background:'+data.color+'"></span>'):escapeHtml(String(a)),cls='drag-item'+(S().wrong.includes(a)?' incorrect':'')+(S().answered&&a===q.answer?' correct':''),label=data?data.label:String(a);return '<button type="button" class="'+cls+'" data-index="'+i+'" aria-label="'+escapeHtml(label)+'" '+(S().answered||S().wrong.includes(a)?'disabled':'')+'>'+body+'</button>'}).join('')+'</div>'}
 function dragTarget(q){let t=q.target,inner=t.number!==undefined?escapeHtml(String(t.number)):t.symbol?'<span aria-hidden="true" style="color:'+t.color+'">'+t.symbol+'</span>':'<span class="color-dot big" style="background:'+t.color+'"></span>';return '<div class="drag-target"><div class="drag-box" id="dragBox" role="button" aria-label="Box: drop the matching picture here">'+inner+'</div><small>Drag the matching picture into the box</small></div>'}
 function bindDrag(q){
  const box=$('dragBox');if(!box)return;let sel=null;
- box.addEventListener('click',()=>{if(sel!==null&&!state.answered)choose(q.options[sel])});
+ box.addEventListener('click',()=>{if(sel!==null&&!S().answered)choose(q.options[sel])});
  $('gameContent').querySelectorAll('.drag-item').forEach(b=>{
-  b.addEventListener('pointerdown',e=>{if(state.answered||b.disabled)return;e.preventDefault();b.setPointerCapture(e.pointerId);const sx=e.clientX,sy=e.clientY;let ghost=null,moved=false;
+  b.addEventListener('pointerdown',e=>{if(S().answered||b.disabled)return;e.preventDefault();b.setPointerCapture(e.pointerId);const sx=e.clientX,sy=e.clientY;let ghost=null,moved=false;
    const move=ev=>{if(!moved&&Math.hypot(ev.clientX-sx,ev.clientY-sy)>8){moved=true;ghost=b.cloneNode(true);ghost.classList.add('drag-ghost');document.body.appendChild(ghost)}if(ghost){ghost.style.left=ev.clientX+'px';ghost.style.top=ev.clientY+'px'}};
    const done=()=>{b.removeEventListener('pointermove',move);b.removeEventListener('pointerup',up);b.removeEventListener('pointercancel',cancel);if(ghost)ghost.remove()};
    const up=ev=>{done();if(moved){const rc=box.getBoundingClientRect();if(ev.clientX>=rc.left&&ev.clientX<=rc.right&&ev.clientY>=rc.top&&ev.clientY<=rc.bottom)choose(q.options[Number(b.dataset.index)])}else{sel=Number(b.dataset.index);$('gameContent').querySelectorAll('.drag-item').forEach(x=>x.classList.toggle('selected',x===b))}};
@@ -468,13 +478,14 @@ function bindDrag(q){
   })
  })
 }
-function optionsHtml(q){
+function optionsHtml(q){  // Exam and stage keep their answer state apart; the exam must not read a stage's state (or a null one).
+  const st=exam?{wrong:[],answered:exam.answers.some(a=>a.index===exam.index)}:(state||{wrong:[],answered:false});
  if(q.kind==='drag')return dragTray(q);
  if(q.kind==='compare')return '';
- return '<div class="answer-row '+(q.options.length===2?'two':q.options.length===4?'four':'')+'">'+q.options.map((a,i)=>{let data=q.data?.find(x=>x.key===a),named=q.kind==='shapeName'||q.kind==='numberName';let cls='choice'+(named?' named-choice':data?(q.kind==='shape'?' shape-choice':' color-choice'):(typeof a==='number'&&String(a).length>=3?' large-num':''));if(state.wrong.includes(a))cls+=' incorrect';if(state.answered&&a===q.answer)cls+=' correct';let body=named?escapeHtml(data?.label||a):data?(q.kind==='shape'?'<span aria-hidden="true" style="color:'+data.color+'">'+data.symbol+'</span>':'<span class="color-dot" style="background:'+data.color+'"></span>'):escapeHtml(a);let label=data?data.label:String(a);
- return '<button class="'+cls+'" data-index="'+i+'" aria-label="'+escapeHtml(label)+'" '+(state.answered||state.wrong.includes(a)?'disabled':'')+'>'+body+'</button>'}).join('')+'</div>'
+ return '<div class="answer-row '+(q.options.length===2?'two':q.options.length===4?'four':'')+'">'+q.options.map((a,i)=>{let data=q.data?.find(x=>x.key===a),named=q.kind==='shapeName'||q.kind==='numberName';let cls='choice'+(named?' named-choice':data?(q.kind==='shape'?' shape-choice':' color-choice'):(typeof a==='number'&&String(a).length>=3?' large-num':''));if(S().wrong.includes(a))cls+=' incorrect';if(S().answered&&a===q.answer)cls+=' correct';let body=named?escapeHtml(data?.label||a):data?(q.kind==='shape'?'<span aria-hidden="true" style="color:'+data.color+'">'+data.symbol+'</span>':'<span class="color-dot" style="background:'+data.color+'"></span>'):escapeHtml(a);let label=data?data.label:String(a);
+ return '<button class="'+cls+'" data-index="'+i+'" aria-label="'+escapeHtml(label)+'" '+(S().answered||S().wrong.includes(a)?'disabled':'')+'>'+body+'</button>'}).join('')+'</div>'
 }
-function compareChoice(q,side){let value=side==='left'?q.a:q.b,cls='compare-group';if(state.wrong.includes(side))cls+=' incorrect';if(state.answered&&q.answer===side)cls+=' correct';return '<button class="'+cls+'" data-index="'+q.options.indexOf(side)+'" aria-label="'+side+' group, '+value+' pictures" '+(state.answered||state.wrong.includes(side)?'disabled':'')+'>'+objectGrid(value,q.item,{compact:true})+'<strong>'+ (side==='left'?'Group A':'Group B')+'</strong></button>'}
+function compareChoice(q,side){let value=side==='left'?q.a:q.b,cls='compare-group';if(S().wrong.includes(side))cls+=' incorrect';if(S().answered&&q.answer===side)cls+=' correct';return '<button class="'+cls+'" data-index="'+q.options.indexOf(side)+'" aria-label="'+side+' group, '+value+' pictures" '+(S().answered||S().wrong.includes(side)?'disabled':'')+'>'+objectGrid(value,q.item,{compact:true})+'<strong>'+ (side==='left'?'Group A':'Group B')+'</strong></button>'}
 function equation(q,sign){return '<div class="'+(q.visual?'equation':'equation-only')+'">'+q.a+' '+sign+' '+q.b+' = ?</div>'}
 function groups(a,b,item){return '<div class="group-row">'+Array.from({length:a},()=>'<div class="equal-group">'+Array.from({length:b},()=>'<span>'+item+'</span>').join('')+'</div>').join('')+'</div>'}
 function share(q){return '<div class="share-visual">'+objectGrid(q.a,q.item,{compact:true})+'<div class="share-baskets">'+Array.from({length:q.b},()=>'<span>🧺</span>').join('')+'</div></div>'}
@@ -511,20 +522,20 @@ function renderQuestion(){
  let q=currentQuestion();$('gameContent').innerHTML='<h2 class="prompt">'+escapeHtml(q.prompt)+'</h2><p class="instruction">'+(q.kind==='drag'?'Drag it into the box, or tap it and then tap the box.':q.kind==='compare'?'Tap the correct group.':q.kind==='count'?'Tap each picture to count, then choose.':q.kind==='shapeName'||q.kind==='numberName'?'Listen to the choices if you need help.':'Tap the answer below.')+'</p><div class="play-mat">'+questionMat(q)+'</div>'+optionsHtml(q);
  $('gameContent').querySelectorAll('[data-index]').forEach(b=>b.addEventListener('click',()=>choose(q.options[Number(b.dataset.index)])));
  if(q.kind==='drag')bindDrag(q);
- $('gameContent').querySelectorAll('[data-object]').forEach(b=>b.addEventListener('click',()=>{let n=Number(b.dataset.object);if(state.answered)return;if(!counted.has(n))counted.set(n,counted.size+1);b.classList.add('counted');b.dataset.count=counted.get(n);b.setAttribute('aria-label','Picture '+(n+1)+', counted '+counted.get(n));say(String(counted.get(n)))}));
+ $('gameContent').querySelectorAll('[data-object]').forEach(b=>b.addEventListener('click',()=>{let n=Number(b.dataset.object);if(S().answered)return;if(!counted.has(n))counted.set(n,counted.size+1);b.classList.add('counted');b.dataset.count=counted.get(n);b.setAttribute('aria-label','Picture '+(n+1)+', counted '+counted.get(n));say(String(counted.get(n)))}));
  renderFeedback()
 }
 function renderFeedback(){
  const el=$('feedback'),q=currentQuestion(),last=state.index===currentQuestions().length-1;
- if(!state.answered&&timeUpKey===questionKey()){el.className='feedback retry';el.innerHTML='<span aria-hidden="true" style="font-size:23px">⏰</span><div class="message"><strong>Time\'s up!</strong><small>'+escapeHtml(q.hint)+'</small></div><button class="primary green" id="nextQuestion">'+(last?'Finish stage':'Next question')+'</button>';$('nextQuestion').onclick=advance}
- else if(state.answered){el.className='feedback success';el.innerHTML='<span style="font-size:29px" aria-hidden="true">⭐</span><div class="message"><strong>'+praise[(state.stage+state.index)%praise.length]+'</strong><small>You found the right answer.</small></div><button class="primary green" id="nextQuestion">'+(last?'Finish stage':'Next question')+'</button>';$('nextQuestion').onclick=advance}
- else if(state.wrong.length){el.className='feedback retry';el.innerHTML='<span aria-hidden="true" style="font-size:23px">💛</span><div class="message"><strong>Try again!</strong><small>'+escapeHtml(q.hint)+'</small></div>'}
+ if(!S().answered&&timeUpKey===questionKey()){el.className='feedback retry';el.innerHTML='<span aria-hidden="true" style="font-size:23px">⏰</span><div class="message"><strong>Time\'s up!</strong><small>'+escapeHtml(q.hint)+'</small></div><button class="primary green" id="nextQuestion">'+(last?'Finish stage':'Next question')+'</button>';$('nextQuestion').onclick=advance}
+ else if(S().answered){el.className='feedback success';el.innerHTML='<span style="font-size:29px" aria-hidden="true">⭐</span><div class="message"><strong>'+praise[(state.stage+state.index)%praise.length]+'</strong><small>You found the right answer.</small></div><button class="primary green" id="nextQuestion">'+(last?'Finish stage':'Next question')+'</button>';$('nextQuestion').onclick=advance}
+ else if(S().wrong.length){el.className='feedback retry';el.innerHTML='<span aria-hidden="true" style="font-size:23px">💛</span><div class="message"><strong>Try again!</strong><small>'+escapeHtml(q.hint)+'</small></div>'}
  else{el.className='feedback';el.innerHTML='<span aria-hidden="true">👆</span> '+(q.kind==='compare'?'Choose a group to answer.':'Pick the correct answer.')}
 }
 function choose(value){
   if(exam){answerExamQuestion(value);return}
- if(state.answered||state.finished||state.wrong.includes(value)||timeUpKey===questionKey())return;let q=currentQuestion();if(value===q.answer){state.answered=true;state.tally=state.tally||{right:0,wrong:0};state.tally.right++;updateTally();persist();chime(true);let reinforce=q.kind==='shape'||q.kind==='shapeName'||q.kind==='color'||q.kind==='number'||q.kind==='numberName'||q.kind==='count'?' '+(typeof value==='number'?G.word(value):value)+'.':'';say('Great job!'+reinforce);renderHeader();renderQuestion();if($('nextQuestion'))$('nextQuestion').focus({preventScroll:true});let k=questionKey();setTimeout(()=>{if(state.answered&&!state.finished&&questionKey()===k)advance()},1200)}
- else{state.wrong.push(value);if(!state.misses.includes(state.index))state.misses.push(state.index);state.tally=state.tally||{right:0,wrong:0};state.tally.wrong++;persist();chime(false);say('Try again. '+q.hint);renderQuestion()}
+ if(S().answered||state.finished||S().wrong.includes(value)||timeUpKey===questionKey())return;let q=currentQuestion();if(value===q.answer){state.answered=true;state.tally=state.tally||{right:0,wrong:0};state.tally.right++;updateTally();persist();chime(true);let reinforce=q.kind==='shape'||q.kind==='shapeName'||q.kind==='color'||q.kind==='number'||q.kind==='numberName'||q.kind==='count'?' '+(typeof value==='number'?G.word(value):value)+'.':'';say('Great job!'+reinforce);renderHeader();renderQuestion();if($('nextQuestion'))$('nextQuestion').focus({preventScroll:true});let k=questionKey();afterSpeech(()=>{if(S().answered&&!state.finished&&questionKey()===k)advance()},1200)}
+ else{S().wrong.push(value);if(!state.misses.includes(state.index))state.misses.push(state.index);state.tally=state.tally||{right:0,wrong:0};state.tally.wrong++;persist();chime(false);say('Try again. '+q.hint);renderQuestion()}
 }
 function correctCount(r){let done=r.answered?r.index+1:r.index;return Math.max(0,done-r.misses.filter(i=>i<done).length)}
 function finishStage(){let r=state,total=currentQuestions().length,correct=correctCount(r),passed=correct>=G.passThreshold(age),stars=G.earned(r.misses);r.finished=true;
@@ -573,8 +584,8 @@ function timeUp(k){
   renderQuestion();
   const kAtTimeup = k;
   const idxAtTimeup = r.index;
-  setTimeout(()=>{
-    if(state && state.index === idxAtTimeup && questionKey() === kAtTimeup && !state.answered && !state.finished) {
+  afterSpeech(()=>{
+    if(state && state.index === idxAtTimeup && questionKey() === kAtTimeup && !S().answered && !state.finished) {
       advance();
     }
   }, 1500);
@@ -589,7 +600,7 @@ function drawTimer(el){
  el.hidden=false;
  let k=questionKey(),limit=G.questionSeconds(currentQuestion());
  if(k!==timerKey){timerKey=k;timerStart=Date.now();timerFrozen=null}
- let done=state.answered||timeUpKey===k;
+ let done=S().answered||timeUpKey===k;
  if(done){if(timerFrozen===null)timerFrozen=Date.now()-timerStart}else timerFrozen=null;
  let ms=timerFrozen??(Date.now()-timerStart),left=Math.max(0,limit-Math.floor(ms/1000));
  el.textContent='⏱ 0:'+String(left).padStart(2,'0');
@@ -605,7 +616,7 @@ $('childName').addEventListener('input',e=>{storage.name=G.cleanName(e.target.va
 document.querySelectorAll('.gender-btn').forEach(b=>{b.classList.toggle('selected',b.dataset.gender===gender);b.onclick=()=>setGender(b.dataset.gender)});applyTheme();
 $('startAge').onclick=async()=>{if(storage.name)await enterAge(selectedAge)};if($('startExam'))$('startExam').onclick=()=>{if(storage.name&&selectedAge)beginExam(selectedAge)};$('cancelAge').onclick=()=>{$('ageSetup').hidden=true;$('gameLayout').hidden=false;renderAll()};$('changeAge').onclick=()=>{if(exam)exitExam();else showAge()};
 $('sound').onclick=()=>{storage.sound=!storage.sound;persist();if(!storage.sound)stopSpeech();else say('Sound on');updateTop()};
-$('listen').onclick=()=>{if(state&&!state.finished){if(!window.speechSynthesis){$('feedback').textContent='Voice prompts are not available in this browser.';return}speakQuestion(true)}};
+$('listen').onclick=()=>{if(exam){if(!window.speechSynthesis){$('feedback').textContent='Voice prompts are not available in this browser.';return}speakExamQuestion(true);return}if(state&&!state.finished){if(!window.speechSynthesis){$('feedback').textContent='Voice prompts are not available in this browser.';return}speakQuestion(true)}};
 $('parents').onclick=()=>{if(!state)return;resetPending=false;$('reset').textContent='Reset age '+age+' progress';$('resetMessage').textContent=storageOK?'':'This browser could not save progress. Allow local storage to save your adventure.';renderStorageStatus();updateTimerToggle();renderSyllabus();$('importMessage').textContent='';$('parentDialog').showModal()};
 $('switchAgeSettings').onclick=()=>{$('parentDialog').close();showAge()};
 $('reset').onclick=()=>{if(!resetPending){resetPending=true;$('reset').textContent='Confirm reset';$('resetMessage').textContent='This removes earned stars and passed stages for age '+age+' on this device. Tap once more to confirm.';return}state=G.fresh(age);state.attempts[1]=1;mapWorld=0;counted.clear();persist();renderAll();$('parentDialog').close();resetPending=false};
@@ -613,4 +624,6 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape')closeMap()});window.
 function renderStorageStatus(){let el=$('storageStatus');if(!el)return;el.textContent=!storageOK?'This browser cannot save progress right now. Save a backup file to keep your stars.':storageSafe?'Progress is saved in this browser on this device, and the browser has agreed to keep it.':'Progress is saved in this browser on this device. Save a backup file too, in case browser data is cleared.'}
 $('exportProgress').onclick=()=>{try{persist();let blob=new Blob([G.exportBackup(storage)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='little-number-explorers-backup-'+new Date().toISOString().slice(0,10)+'.json';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);$('importMessage').textContent='Backup file created. Keep it somewhere safe.'}catch(e){$('importMessage').textContent='Could not create a backup on this device.'}};
 $('importProgress').onchange=async e=>{let file=e.target.files[0];e.target.value='';if(!file)return;try{let restored=G.importBackup(await file.text());if(!confirm('Restore this backup? It replaces the progress saved on this device.'))return;storage=restored;state=null;age=null;counted.clear();resetPending=false;try{localStorage.setItem(KEY,JSON.stringify(storage));storageOK=true}catch(err){storageOK=false}$('parentDialog').close();if(storage.age&&G.ages.includes(storage.age))await enterAge(storage.age,false);else showAge()}catch(err){$('importMessage').textContent=err.message||'Could not restore this file.'}};
-(async()=>{if(storage.age&&G.ages.includes(storage.age)){const a=storage.age;age=null;await enterAge(a,false)}else{renderAge();updateTop()}})()
+function showHomeReport(a){const st=G.sanitize(storage.profiles[a],a);const stats=E.examStats(st,a);const box=$('homeReport');const hide=(h)=>{document.querySelector('#ageSetup .age-banner').hidden=h;document.querySelector('#ageSetup .age-picker').hidden=h};const back=()=>{box.hidden=true;box.innerHTML='';hide(false);renderAge();updateTop()};if(!stats.count){box.innerHTML='<h2>No exams yet for age '+a+'</h2><p>Take an exam to see the report here.</p><div class="exam-actions"><button type="button" id="homeReportBack" class="primary">Back</button></div>'}else{const rows=stats.recent.map(e=>'<tr><td>'+new Date(e.at).toLocaleDateString()+'</td><td>'+e.score+' / '+e.total+'</td><td>'+e.percent+'%</td><td>'+Math.floor(e.secs/60)+':'+String(e.secs%60).padStart(2,'0')+'</td></tr>').join('');box.innerHTML='<h2>Exam report · Age '+a+'</h2><div class="report-stats"><div><strong>'+stats.count+'</strong><span>exams</span></div><div><strong>'+stats.avgPercent+'%</strong><span>average</span></div><div><strong>'+stats.bestPercent+'%</strong><span>best</span></div></div>'+'<table class="report-table"><thead><tr><th>Date</th><th>Mark</th><th>Score</th><th>Time</th></tr></thead><tbody>'+rows+'</tbody></table>'+'<div class="exam-actions"><button type="button" id="homeReportBack" class="primary">Back</button></div>'}box.hidden=false;hide(true);$('homeReportBack').onclick=back;window.scrollTo({top:0,behavior:'smooth'});}
+$('homeReportBtn').onclick=()=>{const a=selectedAge||(storage.age&&G.ages.includes(storage.age)?Number(storage.age):null);if(!a){$('ageSummary').innerHTML='<span class="age-summary-icon">📊</span><div><strong>Choose an age first</strong><p>Pick an age to see its exam report.</p></div>';return}showHomeReport(a)};
+(()=>{/* Stay on the home page on load; just pre-select the last age (no auto-jump to the map). */if(storage.age&&G.ages.includes(storage.age))selectedAge=Number(storage.age);renderAge();updateTop()})()
