@@ -321,6 +321,13 @@ function answerExamQuestion(value) {
   // Freeze per-question timer
   examQTimerFrozen = Date.now() - examQTimerStart;
   renderExamFeedback();
+  // Auto-advance after 1.5s — same timing as stage time-up.
+  const idxAtAnswer = exam.index;
+  setTimeout(() => {
+    if (exam && exam.index === idxAtAnswer && exam.answers.find(a => a.index === idxAtAnswer)) {
+      advanceExam();
+    }
+  }, 1500);
 }
 
 function renderExamFeedback() {
@@ -555,9 +562,25 @@ function openMap(){$('mapPanel').classList.add('open');$('overlay').classList.ad
 function closeMap(){$('mapPanel').classList.remove('open');$('overlay').classList.remove('show')}
 function renderSyllabus(){let el=$('syllabusList');if(!el)return;if(!age){el.innerHTML='<p>Choose a learning age first to see its official class outline.</p>';return}let s=G.syllabusByAge[age];el.innerHTML='<h4>'+escapeHtml(s.klass)+'</h4><p class="syllabus-note">'+escapeHtml(s.note)+'</p>'+(s.topics.length?'<ul class="syllabus-list">'+s.topics.map(t=>'<li>'+escapeHtml(t)+'</li>').join('')+'</ul>':'')}
 function questionKey(){return 's'+age+':'+state.stage+':'+(state.attempts[state.stage]||0)+':'+state.index}
-function timeUp(k){let r=state;if(r.answered||r.finished||timeUpKey===k)return;timeUpKey=k;if(!r.misses.includes(r.index))r.misses.push(r.index);persist();chime(false);say("Time's up. Let's try the next one.");renderQuestion()}
+function timeUp(k){
+  let r=state;
+  if(r.answered||r.finished||timeUpKey===k)return;
+  timeUpKey=k;
+  if(!r.misses.includes(r.index))r.misses.push(r.index);
+  persist();
+  chime(false);
+  say("Time's up. Let's try the next one.");
+  renderQuestion();
+  const kAtTimeup = k;
+  const idxAtTimeup = r.index;
+  setTimeout(()=>{
+    if(state && state.index === idxAtTimeup && questionKey() === kAtTimeup && !state.answered && !state.finished) {
+      advance();
+    }
+  }, 1500);
+}
 function renderTimer(){
- let el=$('questionTimer');if(!el)return;
+ let el=$('questionTimer');if(!el)return;el.hidden=false;
  try{drawTimer(el)}catch(err){console.error('question timer:',err)}
 }
 function drawTimer(el){
