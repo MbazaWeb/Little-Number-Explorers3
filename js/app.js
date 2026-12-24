@@ -43,7 +43,7 @@ function updateTop(){
  document.body.classList.toggle('little-kids',!!age&&age<=5&&!$('gameLayout').hidden);
  const n=doneCount(),s=totalStars();$('starTotal').textContent=s;$('mapDone').textContent=n;$('overallFill').style.width=(n/200*100)+'%';$('overallFill').parentElement.setAttribute('aria-valuenow',n);
  $('sound').textContent=storage.sound?'🔊':'🔇';$('sound').setAttribute('aria-label',storage.sound?'Turn sound off':'Turn sound on');$('sound').title=storage.sound?'Sound on':'Sound off';
- $('parentDone').textContent=n;$('parentStars').textContent=s;$('changeAge').hidden=!age||!$('ageSetup').hidden;$('parents').hidden=!age||!$('ageSetup').hidden;$('ageCurrent').textContent=age?'Age '+age+(storage.name?' · '+storage.name:''):'Age';
+ $('parentDone').textContent=n;$('parentStars').textContent=s;$('changeAge').hidden=!(age||exam)||!$('ageSetup').hidden;$('parents').hidden=!age||!$('ageSetup').hidden;$('ageCurrent').textContent=age?'Age '+age+(storage.name?' · '+storage.name:''):'Age';
 }
 function renderAge(){
  $('ageGrid').innerHTML=G.ages.map(a=>{let completed=Object.keys(storage.profiles[a]?.stagePassed||{}).length;return '<button type="button" class="age-tile" data-age="'+a+'" aria-pressed="'+(selectedAge===a)+'" aria-label="Age '+a+(completed?', '+completed+' stages passed':'')+'"><strong>'+a+'</strong><small>'+(completed?completed+'/200':'years old')+'</small></button>'}).join('');
@@ -603,7 +603,7 @@ $('prevWorld').onclick=()=>{mapWorld=Math.max(0,mapWorld-1);renderMap()};$('next
 $('openMap').onclick=openMap;$('closeMap').onclick=closeMap;$('overlay').onclick=closeMap;
 $('childName').addEventListener('input',e=>{storage.name=G.cleanName(e.target.value);persist();renderAge()});
 document.querySelectorAll('.gender-btn').forEach(b=>{b.classList.toggle('selected',b.dataset.gender===gender);b.onclick=()=>setGender(b.dataset.gender)});applyTheme();
-$('startAge').onclick=async()=>{if(storage.name)await enterAge(selectedAge)};if($('startExam'))$('startExam').onclick=()=>{if(storage.name&&selectedAge)beginExam(selectedAge)};$('cancelAge').onclick=()=>{$('ageSetup').hidden=true;$('gameLayout').hidden=false;renderAll()};$('changeAge').onclick=showAge;
+$('startAge').onclick=async()=>{if(storage.name)await enterAge(selectedAge)};if($('startExam'))$('startExam').onclick=()=>{if(storage.name&&selectedAge)beginExam(selectedAge)};$('cancelAge').onclick=()=>{$('ageSetup').hidden=true;$('gameLayout').hidden=false;renderAll()};$('changeAge').onclick=()=>{if(exam)exitExam();else showAge()};
 $('sound').onclick=()=>{storage.sound=!storage.sound;persist();if(!storage.sound)stopSpeech();else say('Sound on');updateTop()};
 $('listen').onclick=()=>{if(state&&!state.finished){if(!window.speechSynthesis){$('feedback').textContent='Voice prompts are not available in this browser.';return}speakQuestion(true)}};
 $('parents').onclick=()=>{if(!state)return;resetPending=false;$('reset').textContent='Reset age '+age+' progress';$('resetMessage').textContent=storageOK?'':'This browser could not save progress. Allow local storage to save your adventure.';renderStorageStatus();updateTimerToggle();renderSyllabus();$('importMessage').textContent='';$('parentDialog').showModal()};
