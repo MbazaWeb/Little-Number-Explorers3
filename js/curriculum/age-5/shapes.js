@@ -25,7 +25,7 @@ export function name(r, age, profile, level, cc) {
     show: 'A shape',
     diagram: D.forShape(s.name),
     answer: s.name,
-    options: options.map(o => o.key || o.label || o),
+    options: options.map(o => o.name),
     data: options.map(o => {
       const name = typeof o === 'string' ? o : (o.name || o.key || o);
       const info = SHAPE_DATA.find(s => s.key === name);
