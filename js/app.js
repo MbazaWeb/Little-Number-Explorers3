@@ -13,6 +13,7 @@ function persist(){if(state&&age)storage.profiles[age]=state;storage.age=age;con
 function totalStars(){return state?Object.values(state.stars).reduce((a,b)=>a+b,0):0}
 function doneCount(){return state?Object.keys(state.stagePassed||{}).length:0}
 function run(){return state}
+function passMark(total){return Math.max(1,Math.ceil(total*0.8))}
 function currentQuestions(){return G.getQuestions(age,state.stage,state.attempts[state.stage]||1)}
 function currentQuestion(){return currentQuestions()[state.index]}
 // ---------- Girl / boy color themes ----------
@@ -516,7 +517,7 @@ function questionMat(q){
  switch(q.kind){
  case 'count':return objectGrid(q.n,q.item,{countable:true});
  case 'number':return '<div class="mat-number">'+(q.visual||q.word===undefined?escapeHtml(String(q.n??q.show??'')):escapeHtml(q.word))+'</div>';
- case 'numberName':return '<div class="named-mark">'+q.n+'</div>';
+ case 'numberName':return '<div class="named-mark">'+escapeHtml(String(q.show??q.n??''))+'</div>';
  case 'drag':return dragTarget(q);
  case 'shape':case 'shapeName':return q.visual?'<div class="sample-shape" style="color:'+q.sample.color+'" aria-label="Shape illustration">'+q.sample.symbol+'</div>':'<div class="mat-number wordy">'+escapeHtml(q.sample.label)+'</div>';
  case 'color':return q.visual?'<div class="sample-color" style="background:'+q.sample.color+'" aria-label="Color sample"></div>':'<div class="mat-number wordy">'+escapeHtml(q.sample.label)+'</div>';
@@ -554,29 +555,29 @@ function choose(value){
  else{S().wrong.push(value);if(!state.misses.includes(state.index))state.misses.push(state.index);state.tally=state.tally||{right:0,wrong:0};state.tally.wrong++;persist();chime(false);say('Try again. '+q.hint);renderQuestion()}
 }
 function correctCount(r){let done=r.answered?r.index+1:r.index;return Math.max(0,done-r.misses.filter(i=>i<done).length)}
-function finishStage(){let r=state,total=currentQuestions().length,correct=correctCount(r),passed=correct>=G.passThreshold(age),stars=G.earned(r.misses);r.finished=true;
- if(passed){r.stagePassed=r.stagePassed||{};r.stagePassed[r.stage]=true;if(r.stage<200)r.stage=r.stage+1;mapWorld=Math.floor((r.stage-1)/20)}
- r.stars[r.stage]=Math.max(r.stars[r.stage]||0,stars);
+function finishStage(){let r=state,total=currentQuestions().length,correct=correctCount(r),passed=correct>=passMark(total),stars=G.earned(r.misses);r.finished=true;
+ let doneStage=r.stage;r.result={stage:doneStage,correct,total,stars,passed};r.stars=r.stars||{};r.stars[doneStage]=Math.max(r.stars[doneStage]||0,stars);
+ if(passed){r.stagePassed=r.stagePassed||{};r.stagePassed[doneStage]=true;if(r.stage<200)r.stage=r.stage+1;mapWorld=Math.floor((r.stage-1)/20)}
  persist();renderAll();if(passed){celebrate(r.stage===200);fanfare(r.stage===200)}
  if(passed)say(r.stage===200?'You finished the whole adventure!':'Stage complete. Well done!');
- else say('Good try. You got '+correct+' out of '+total+'. You need '+G.passThreshold(age)+' to unlock the next stage.');
+ else say('Good try. You got '+correct+' out of '+total+'. You need '+passMark(total)+' to unlock the next stage.');
 }
 function advance(){let r=state;if(!r.answered&&timeUpKey!==questionKey())return;if(r.index===currentQuestions().length-1){finishStage();return}r.index++;r.answered=false;r.wrong=[];counted.clear();persist();renderHeader();renderQuestion();speakQuestion()}
-function startStage(s){if(s<1||s>200||s>G.unlocked(state)&&!state.stagePassed?.[s])return;state.stage=s;state.attempts[s]=(state.attempts[s]||0)+1;state.index=0;state.misses=[];state.wrong=[];state.answered=false;state.finished=false;counted.clear();mapWorld=Math.floor((s-1)/20);persist();renderAll();speakQuestion()}
-function renderComplete(){let r=state,total=currentQuestions().length,correct=correctCount(r),passed=r.stagePassed&&r.stagePassed[r.stage],stars=G.earned(r.misses),all=passed&&r.stage===200,worldDone=passed&&r.stage%20===0,pct=Math.round(correct/total*100),threshold=G.passThreshold(age);
- let title=all?'Adventure complete!':!passed?'Not quite yet':worldDone?'World complete!':'Stage '+r.stage+' complete!';
+function startStage(s){if(s<1||s>200||s>G.unlocked(state)&&!state.stagePassed?.[s])return;state.stage=s;state.attempts[s]=(state.attempts[s]||0)+1;state.index=0;state.misses=[];state.wrong=[];state.answered=false;state.finished=false;state.result=null;counted.clear();mapWorld=Math.floor((s-1)/20);persist();renderAll();speakQuestion()}
+function renderComplete(){let r=state,R=r.result||{stage:r.stage,correct:correctCount(r),total:currentQuestions().length,stars:G.earned(r.misses),passed:!!(r.stagePassed&&r.stagePassed[r.stage])},total=R.total,correct=R.correct,passed=R.passed,stars=R.stars,all=passed&&R.stage===200,worldDone=passed&&R.stage%20===0,pct=Math.round(correct/total*100),threshold=passMark(total);
+ let title=all?'Adventure complete!':!passed?'Not quite yet':worldDone?'World complete!':'Stage '+R.stage+' complete!';
  let subtitle=all?'You explored all 200 stages!':!passed?'You got '+correct+' / '+total+' ('+pct+'%). You need '+threshold+' correct to unlock the next stage.':'Wonderful work, little explorer!';
- let nextUp='';if(passed&&r.stage<200){let n=r.stage+1,w=G.getWorlds(age)[Math.floor((n-1)/20)];nextUp='<div class="next-up" style="display:flex;gap:12px;align-items:center;margin:14px auto;padding:10px 14px;border-radius:16px;background:'+w.pastel+';max-width:340px;text-align:left"><span style="font-size:30px" aria-hidden="true">'+w.icon+'</span><div><small style="font-weight:700;letter-spacing:.04em">NEXT · STAGE '+n+'</small><strong style="display:block">'+escapeHtml(w.label)+'</strong><span>'+escapeHtml(w.title)+'</span></div></div>'}
+ let nextUp='';if(passed&&R.stage<200){let n=R.stage+1,w=G.getWorlds(age)[Math.floor((n-1)/20)];nextUp='<div class="next-up" style="display:flex;gap:12px;align-items:center;margin:14px auto;padding:10px 14px;border-radius:16px;background:'+w.pastel+';max-width:340px;text-align:left;color:#3b2b6b"><span style="font-size:30px" aria-hidden="true">'+w.icon+'</span><div><small style="font-weight:700;letter-spacing:.04em">NEXT · STAGE '+n+'</small><strong style="display:block">'+escapeHtml(w.label)+'</strong><span>'+escapeHtml(w.title)+'</span></div></div>'}
  let actions='';
  if(!passed)actions+='<button class="primary green" id="retryStage">🔁 Try again</button>';
- else if(!all)actions+='<button class="primary green" id="continueStage">▶ Play stage '+(r.stage+1)+'</button>';
+ else if(!all)actions+='<button class="primary green" id="continueStage">▶ Play stage '+(R.stage+1)+'</button>';
  else actions+='<button class="primary green" id="backToMap">🗺️ Explore the map</button>';
 
  $('gameContent').innerHTML='<div class="complete-card"><div class="trophy" aria-hidden="true">'+(all?'🏰':!passed?'💪':worldDone?'🏆':'🎉')+'</div><h2>'+title+'</h2><div class="big-stars" aria-label="'+stars+' out of 3 stars">'+Array.from({length:3},(_,i)=>'<span class="'+(i>=stars?'empty':'')+'">⭐</span>').join('')+'</div><p>'+subtitle+'</p>'+nextUp+'<div class="completion-actions">'+actions+'</div></div>';
  $('feedback').className='feedback';$('feedback').innerHTML='';
  const retry=$('retryStage'),cont=$('continueStage');
  if(retry)retry.onclick=()=>startStage(state.stage);
- if(cont)cont.onclick=()=>startStage(state.stage+1);
+ if(cont)cont.onclick=()=>startStage(R.stage+1);
 
  const back=$('backToMap');if(back)back.onclick=()=>{if(window.innerWidth<=700)openMap();else{$('prevWorld').focus();$('mapPanel').scrollIntoView({behavior:'smooth'})}}
 }
@@ -654,4 +655,10 @@ $('exportProgress').onclick=()=>{try{persist();let blob=new Blob([G.exportBackup
 $('importProgress').onchange=async e=>{let file=e.target.files[0];e.target.value='';if(!file)return;try{let restored=G.importBackup(await file.text());if(!confirm('Restore this backup? It replaces the progress saved on this device.'))return;storage=restored;migrateKids();loadDraftFromActive();state=null;age=null;counted.clear();resetPending=false;try{localStorage.setItem(KEY,JSON.stringify(storage));storageOK=true}catch(err){storageOK=false}$('parentDialog').close();if(storage.age&&G.ages.includes(storage.age))await enterAge(storage.age,false);else showAge()}catch(err){$('importMessage').textContent=err.message||'Could not restore this file.'}};
 function showHomeReport(a){const st=G.sanitize(storage.profiles[a],a);const stats=E.examStats(st,a);const box=$('homeReport');const hide=(h)=>{document.querySelector('#ageSetup .age-banner').hidden=h;document.querySelector('#ageSetup .age-picker').hidden=h};const back=()=>{box.hidden=true;box.innerHTML='';hide(false);renderAge();updateTop()};if(!stats.count){box.innerHTML='<h2>No exams yet for age '+a+'</h2><p>Take an exam to see the report here.</p><div class="exam-actions"><button type="button" id="homeReportBack" class="primary">Back</button></div>'}else{const rows=stats.recent.map(e=>'<tr><td>'+new Date(e.at).toLocaleDateString()+'</td><td>'+e.score+' / '+e.total+'</td><td>'+e.percent+'%</td><td>'+Math.floor(e.secs/60)+':'+String(e.secs%60).padStart(2,'0')+'</td></tr>').join('');box.innerHTML='<h2>Exam report · Age '+a+'</h2><div class="report-stats"><div><strong>'+stats.count+'</strong><span>exams</span></div><div><strong>'+stats.avgPercent+'%</strong><span>average</span></div><div><strong>'+stats.bestPercent+'%</strong><span>best</span></div></div>'+'<table class="report-table"><thead><tr><th>Date</th><th>Mark</th><th>Score</th><th>Time</th></tr></thead><tbody>'+rows+'</tbody></table>'+'<div class="exam-actions"><button type="button" id="homeReportBack" class="primary">Back</button></div>'}box.hidden=false;hide(true);$('homeReportBack').onclick=back;window.scrollTo({top:0,behavior:'smooth'});}
 $('homeReportBtn').onclick=()=>{const k=kidOf(chosenId);if(!k||!k.age)return;switchTo(k);showHomeReport(k.age)};
-migrateKids();loadDraftFromActive();updateTop();
+let themeMode=(()=>{try{return localStorage.getItem('lne-theme')||'day'}catch(e){return 'day'}})();
+function applyThemeMode(){const dark=themeMode==='night'||(themeMode==='auto'&&!!window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches);document.body.classList.toggle('night',dark);document.querySelectorAll('.theme-opt').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.theme===themeMode)))}
+function setThemeMode(m){themeMode=m;try{localStorage.setItem('lne-theme',m)}catch(e){}applyThemeMode()}
+$('settingsBtn').onclick=()=>$('settingsDialog').showModal();
+document.querySelectorAll('.theme-opt').forEach(b=>b.onclick=()=>setThemeMode(b.dataset.theme));
+if(window.matchMedia)matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>{if(themeMode==='auto')applyThemeMode()});
+applyThemeMode();migrateKids();loadDraftFromActive();updateTop();
