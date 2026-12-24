@@ -499,3 +499,30 @@ button:not(:disabled):hover{filter:brightness(1.04)}
 .mascot.cheer{animation:cheer .7s ease-in-out}
 .mascot.oops{animation:oops .6s ease-in-out}
 @media (prefers-reduced-motion: reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
+
+/* ===== Mobile polish ===== */
+img,svg,canvas,video{max-width:100%;height:auto}
+.app{overflow-x:clip}
+.diagram svg{width:100%;max-width:240px;height:auto}
+.feedback{flex-wrap:wrap}
+.feedback .message{flex:1 1 180px;min-width:0}
+@media (max-width:700px){
+  .app{padding-left:max(14px,env(safe-area-inset-left));padding-right:max(14px,env(safe-area-inset-right))}
+  .feedback button{flex:1 1 100%;width:100%}
+  .question-progress{min-width:0}
+  .exam-bar{gap:6px;font-size:13px;padding:8px 10px}
+  .exam-bar button,.exam-exit-btn{min-height:44px}
+  .primary,.secondary,.reset{min-height:44px}
+  .stage-tile{min-height:48px}
+}
+@media (max-width:380px){
+  .prompt{font-size:19px}
+  .choice{min-height:52px;font-size:20px}
+  .choice.shape-choice,.choice.color-choice{min-height:60px;font-size:34px}
+  .mat-number{font-size:40px}
+  .hero h1{font-size:21px}
+  .stage-grid{gap:7px}
+  .stage-tile{height:48px}
+  .answer-row{gap:8px}
+  .game-card{padding:12px}
+}
